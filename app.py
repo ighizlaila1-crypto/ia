@@ -4,6 +4,28 @@ import pandas as pd
 import joblib
 import json
 from datetime import datetime
+from pathlib import Path
+import joblib
+import streamlit as st
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+MODEL_PATH = (
+    BASE_DIR
+    / "Data"
+    / "nouveau NHAMCS"
+    / "XGBoost Ajuste.pkl"
+)
+
+@st.cache_resource
+def charger_modele():
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(
+            f"Modèle introuvable : {MODEL_PATH}"
+        )
+    return joblib.load(MODEL_PATH)
+
+modele = charger_modele()
 
 # =====================================================
 # 1. CONFIGURATION
