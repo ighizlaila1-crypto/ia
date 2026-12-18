@@ -8,14 +8,10 @@ from pathlib import Path
 import joblib
 import streamlit as st
 
-BASE_DIR = Path(__file__).resolve().parent.parent
 
-MODEL_PATH = (
-    BASE_DIR
-    / "Data"
-    / "nouveau NHAMCS"
-    / "XGBoost Ajuste.pkl"
-)
+BASE_DIR = Path(__file__).resolve().parent
+
+MODEL_PATH = BASE_DIR / "xgboost_ajuste.pkl"
 
 @st.cache_resource
 def charger_modele():
@@ -26,6 +22,7 @@ def charger_modele():
     return joblib.load(MODEL_PATH)
 
 modele = charger_modele()
+
 
 # =====================================================
 # 1. CONFIGURATION
