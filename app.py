@@ -9,12 +9,15 @@ from datetime import datetime
 # 1. CONFIGURATION
 # =====================================================
 
-st.set_page_config(
-    page_title="MEDGUARD | Emergency Triage AI",
-    page_icon="🏥",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
+
+BASE_DIR = Path(_file_).resolve().parent
+MODEL_PATH = BASE_DIR / "xgboost_nhamcs.pkl"
+
+@st.cache_resource
+def charger_modele():
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(f"Modèle introuvable : {MODEL_PATH}")
+    return joblib.load(MODEL_PATH)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 BASE_DIR = Path(__file__).resolve().parent.parent
