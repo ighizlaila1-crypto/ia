@@ -19,20 +19,29 @@ def charger_modele():
     if not MODEL_PATH.exists():
         raise FileNotFoundError(f"Modèle introuvable : {MODEL_PATH}")
     return joblib.load(MODEL_PATH)
+BASE_DIR = Path(__file__).resolve().parent
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-BASE_DIR = Path(__file__).resolve().parent.parent
+MODEL_PATH = BASE_DIR / "xgboost_nhamcs.pkl"
 
-MODEL_PATH = (
-    BASE_DIR
-    / "Data"
-    / "nouveau_modele_nhamcs"
-    / "xgboost_nhamcs.pkl"
-)
+SEUIL = 0.42
+
+@st.cache_resource
+def charger_modele():
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(
+            f"Modèle introuvable : {MODEL_PATH}"
+        )
+    return joblib.load(MODEL_PATH)
 
 st.write("Chemin du modèle :", MODEL_PATH)
 st.write("Modèle existe :", MODEL_PATH.exists())
-SEUIL = 0.42
+
+try:
+    modele = charger_modele()
+except Exception as e:
+    st.error("Impossible de charger le modèle XGBoost.")
+    st.exception(e)
+    st.stop()
 
 # =====================================================
 # 2. STYLE CSS
