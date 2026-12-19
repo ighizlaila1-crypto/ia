@@ -27,22 +27,22 @@ SEUIL = 0.42
 
 @st.cache_resource
 def charger_modele():
+    print("Chemin recherche :", MODEL_PATH)
+    print("Fichier existe :", MODEL_PATH.exists())
+
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
-            f"Modèle introuvable : {MODEL_PATH}"
+            f"Fichier introuvable : {MODEL_PATH}"
         )
-    return joblib.load(MODEL_PATH)
 
-st.write("Chemin du modèle :", MODEL_PATH)
-st.write("Modèle existe :", MODEL_PATH.exists())
+    return joblib.load(MODEL_PATH)
 
 try:
     modele = charger_modele()
 except Exception as e:
-    st.error("Impossible de charger le modèle XGBoost.")
+    st.error("Erreur de chargement du modèle")
     st.exception(e)
     st.stop()
-
 # =====================================================
 # 2. STYLE CSS
 # =====================================================
