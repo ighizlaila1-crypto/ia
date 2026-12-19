@@ -12,7 +12,7 @@ st.write("Files:", [f.name for f in Path(__file__).resolve().parent.iterdir()])
 # =====================================================
 
 
-BASE_DIR = Path(___file___).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent
 
 MODEL_PATH = BASE_DIR / "xgboost_nhamcs.pkl"
 
