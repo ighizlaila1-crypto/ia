@@ -9,7 +9,7 @@ import joblib
 import streamlit as st
 BASE_DIR = Path(__file__).resolve().parent
 
-MODEL_PATH = BASE_DIR / "Data" / "nouveau_modele_nhamcs" / "xgboost_nhamcs.pkl"
+MODEL_PATH = BASE_DIR / "xgboost_nhamcs.pkl"
 @st.cache_resource
 def charger_modele():
     if not MODEL_PATH.exists():
