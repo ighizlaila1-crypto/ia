@@ -1,583 +1,827 @@
 from pathlib import Path
+from datetime import datetime
+
 import streamlit as st
 import pandas as pd
 import joblib
-import json
-from datetime import datetime
 
-# =====================================================
-# 1. CONFIGURATION
-# =====================================================
 
+# ============================================================
+# 1. CONFIGURATION GENERALE
+# ============================================================
+
+st.set_page_config(
+    page_title="MEDGUARD",
+    page_icon="🏥",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 
-MODEL_PATH = BASE_DIR / "xgboost_nhamcs.pkl"
-
-@st.cache_resource
-def charger_modele():
-    if not MODEL_PATH.exists():
-        raise FileNotFoundError(f"Modèle introuvable : {MODEL_PATH}")
-    return joblib.load(MODEL_PATH)
-BASE_DIR = Path(__file__).resolve().parent
-
-MODEL_PATH = BASE_DIR / "xgboost_nhamcs.pkl"
+MODEL_PATH = (
+    BASE_DIR
+    / "Data"
+    / "nouveau_modele_nhamcs"
+    / "xgboost_nhamcs.pkl"
+)
 
 SEUIL = 0.42
 
-@st.cache_resource
-def charger_modele():
-    print("Chemin recherche :", MODEL_PATH)
-    print("Fichier existe :", MODEL_PATH.exists())
+VARIABLES_MODELE = [
+    "age",
+    "systolic_bp",
+    "diastolic_bp",
+    "heart_rate",
+    "respiratory_rate",
+    "temperature_c",
+    "spo2",
+    "gcs_total",
+    "pain_score"
+]
 
-    if not MODEL_PATH.exists():
-        raise FileNotFoundError(
-            f"Fichier introuvable : {MODEL_PATH}"
-        )
 
-    return joblib.load(MODEL_PATH)
-
-try:
-    modele = charger_modele()
-except Exception as e:
-    st.error("Erreur de chargement du modèle")
-    st.exception(e)
-    st.stop()
-# =====================================================
-# 2. STYLE CSS
-# =====================================================
+# ============================================================
+# 2. STYLE DE L'APPLICATION - THEME MEDGUARD
+# ============================================================
 
 st.markdown("""
 <style>
 
+/* Arriere-plan general */
 .stApp {
-    background-color: #F3F6FB;
+    background-color: #F2F6FC;
 }
 
+/* Zone principale */
+.main .block-container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+}
+
+/* Barre laterale */
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #102A43, #164E72);
+    background: linear-gradient(
+        180deg,
+        #0B1F3A 0%,
+        #123D68 100%
+    );
 }
 
+/* Texte de la barre laterale */
 [data-testid="stSidebar"] * {
-    color: white !important;
+    color: #FFFFFF;
 }
 
-.main-title {
-    font-size: 34px;
-    font-weight: 800;
-    color: #12304A;
-    margin-bottom: 5px;
+/* Titres */
+h1 {
+    color: #103B66 !important;
+    font-weight: 800 !important;
 }
 
-.subtitle {
-    color: #64748B;
-    font-size: 15px;
-    margin-bottom: 25px;
+h2, h3 {
+    color: #17558A !important;
+    font-weight: 700 !important;
 }
 
-.section-title {
-    color: #12304A;
-    font-size: 23px;
-    font-weight: 700;
-    margin-top: 15px;
+/* Texte general */
+p, label {
+    color: #334155;
 }
 
-.metric-card {
-    background: white;
-    padding: 22px;
-    border-radius: 14px;
-    border-left: 5px solid #1597BB;
-    box-shadow: 0 3px 12px rgba(0,0,0,0.05);
-    min-height: 120px;
-}
-
-.metric-label {
-    color: #64748B;
-    font-size: 14px;
-}
-
-.metric-value {
-    color: #12304A;
-    font-size: 28px;
-    font-weight: 800;
-    margin-top: 8px;
-}
-
-.info-card {
-    background: white;
+/* Cartes statistiques */
+div[data-testid="stMetric"] {
+    background: #FFFFFF;
+    border: 1px solid #D9E5F2;
     padding: 20px;
     border-radius: 14px;
-    box-shadow: 0 3px 12px rgba(0,0,0,0.05);
+    box-shadow: 0 4px 12px rgba(15, 50, 90, 0.06);
 }
 
-div.stButton > button {
-    background-color: #087EA4;
-    color: white;
+/* Valeurs des statistiques */
+div[data-testid="stMetricValue"] {
+    color: #1266A8;
+    font-weight: 800;
+}
+
+/* Formulaire */
+div[data-testid="stForm"] {
+    background-color: #FFFFFF;
+    padding: 25px;
+    border-radius: 16px;
+    border: 1px solid #DCE6F1;
+}
+
+/* Champs de saisie */
+div[data-baseweb="input"] > div,
+div[data-baseweb="select"] > div {
+    background-color: #FFFFFF;
+    border-radius: 8px;
+    border-color: #C7D7E8;
+}
+
+/* Boutons */
+div.stButton > button,
+div[data-testid="stFormSubmitButton"] button {
+    background: linear-gradient(
+        90deg,
+        #1266A8,
+        #1685D4
+    );
+    color: #FFFFFF;
     border: none;
     border-radius: 9px;
-    padding: 10px 22px;
+    padding: 10px 18px;
     font-weight: 700;
+    transition: 0.2s;
 }
 
-div.stButton > button:hover {
-    background-color: #075D7A;
-    color: white;
+/* Survol des boutons */
+div.stButton > button:hover,
+div[data-testid="stFormSubmitButton"] button:hover {
+    background: #0B4778;
+    color: #FFFFFF;
+    border: none;
 }
 
-div[data-testid="stFormSubmitButton"] button {
-    background-color: #087EA4;
-    color: white;
-    border-radius: 9px;
-    font-weight: bold;
+/* Tableaux */
+div[data-testid="stDataFrame"] {
+    border: 1px solid #D9E5F2;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+/* Separateurs */
+hr {
+    border-color: #D8E3EF;
+}
+
+/* Messages */
+div[data-testid="stAlert"] {
+    border-radius: 10px;
+}
+
+/* Navigation */
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    color: #FFFFFF !important;
+    font-weight: 600;
+}
+
+/* Pied de page */
+footer {
+    visibility: hidden;
 }
 
 </style>
 """, unsafe_allow_html=True)
 
-# =====================================================
+
+# ============================================================
 # 3. CHARGEMENT DU MODELE
-# =====================================================
+# ============================================================
 
 @st.cache_resource
 def charger_modele():
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(
+            f"Modèle introuvable : {MODEL_PATH}"
+        )
+
     return joblib.load(MODEL_PATH)
 
-if not MODEL_PATH.exists():
-    st.error("Le fichier du modèle XGBoost est introuvable.")
-    st.stop()
 
 try:
     modele = charger_modele()
-except Exception as erreur:
-    st.error(f"Erreur de chargement du modèle : {erreur}")
+
+except Exception as e:
+    st.error("Impossible de charger le modèle XGBoost.")
+    st.code(str(e))
     st.stop()
 
-# =====================================================
+
+# ============================================================
 # 4. INITIALISATION DE L'HISTORIQUE
-# =====================================================
+# ============================================================
 
 if "historique" not in st.session_state:
     st.session_state.historique = []
 
-# =====================================================
-# 5. SIDEBAR ET NAVIGATION
-# =====================================================
 
-with st.sidebar:
-    st.markdown("# 🏥 MEDGUARD")
-    st.caption("AI Emergency Triage System")
-    st.divider()
+# ============================================================
+# 5. FONCTION DE PREDICTION
+# ============================================================
 
-    page = st.radio(
-        "NAVIGATION",
-        [
-            "Tableau de bord",
-            "Nouveau patient",
-            "Historique",
-            "Évaluation du modèle",
-            "À propos du modèle"
-        ]
+def realiser_prediction(donnees):
+
+    df_patient = pd.DataFrame(
+        [donnees],
+        columns=VARIABLES_MODELE
     )
 
-    st.divider()
-    st.markdown("### État du système")
-    st.success("Modèle XGBoost chargé")
-    st.info("Seuil de décision : 0.42")
+    if list(df_patient.columns) != VARIABLES_MODELE:
+        raise ValueError(
+            "Les variables transmises au modèle sont incorrectes."
+        )
 
-    st.caption("Prototype académique - 2026")
+    probabilites = modele.predict_proba(df_patient)[0]
 
-# =====================================================
-# 6. TABLEAU DE BORD
-# =====================================================
+    classes = list(modele.classes_)
 
-if page == "Tableau de bord":
+    if 1 not in classes:
+        raise ValueError(
+            "La classe 1 (Urgent) est absente du modèle."
+        )
 
-    st.markdown('<div class="main-title">Tableau de bord</div>',
-                unsafe_allow_html=True)
+    index_urgent = classes.index(1)
+
+    probabilite_urgence = float(
+        probabilites[index_urgent]
+    )
+
+    if probabilite_urgence >= SEUIL:
+        resultat = "Urgent"
+    else:
+        resultat = "Non urgent"
+
+    return resultat, probabilite_urgence
+
+
+# ============================================================
+# 6. MENU DE NAVIGATION
+# ============================================================
+
+st.sidebar.title("🏥 MEDGUARD")
+
+st.sidebar.markdown("---")
+
+page = st.sidebar.radio(
+    "Navigation",
+    [
+        "Dashboard",
+        "Nouveau patient",
+        "Historique des patients"
+    ],
+    key="navigation_medguard"
+)
+
+st.sidebar.markdown("---")
+
+st.sidebar.caption(
+    "Système intelligent de priorisation initiale "
+    "des patients aux urgences."
+)
+
+
+# ============================================================
+# 7. PAGE DASHBOARD
+# ============================================================
+
+if page == "Dashboard":
+
+    st.title("🏥 MEDGUARD")
+
+    st.subheader(
+        "Système intelligent de priorisation des patients"
+    )
 
     st.markdown(
-        '<div class="subtitle">Vue globale du système intelligent de triage médical</div>',
-        unsafe_allow_html=True
+        """
+        Bienvenue dans **MEDGUARD**.
+
+        Cette application permet de saisir les informations
+        initiales d'un patient, d'estimer son niveau d'urgence
+        et de consulter la liste des patients enregistrés.
+        """
     )
 
-    total = len(st.session_state.historique)
-    urgents = sum(
-        p["Classe"] == "Urgent"
-        for p in st.session_state.historique
+    st.divider()
+
+    nombre_total = len(st.session_state.historique)
+
+    nombre_urgents = sum(
+        1 for p in st.session_state.historique
+        if p["Résultat"] == "Urgent"
     )
-    non_urgents = total - urgents
 
-    c1, c2, c3, c4 = st.columns(4)
+    nombre_non_urgents = sum(
+        1 for p in st.session_state.historique
+        if p["Résultat"] == "Non urgent"
+    )
 
-    with c1:
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">Patients évalués</div>
-            <div class="metric-value">{total}</div>
-        </div>
-        """, unsafe_allow_html=True)
+    col1, col2, col3 = st.columns(3)
 
-    with c2:
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">Patients urgents</div>
-            <div class="metric-value" style="color:#DC4545">{urgents}</div>
-        </div>
-        """, unsafe_allow_html=True)
+    col1.metric(
+        "Total des patients",
+        nombre_total
+    )
 
-    with c3:
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">Patients non urgents</div>
-            <div class="metric-value" style="color:#15966A">{non_urgents}</div>
-        </div>
-        """, unsafe_allow_html=True)
+    col2.metric(
+        "Patients urgents",
+        nombre_urgents
+    )
 
-    with c4:
-        st.markdown("""
-        <div class="metric-card">
-            <div class="metric-label">Seuil de décision</div>
-            <div class="metric-value">42 %</div>
-        </div>
-        """, unsafe_allow_html=True)
+    col3.metric(
+        "Patients non urgents",
+        nombre_non_urgents
+    )
 
-    st.markdown('<div class="section-title">Activité du système</div>',
-                unsafe_allow_html=True)
+    st.divider()
+
+    st.subheader("Fonctionnalités")
 
     col1, col2 = st.columns(2)
 
     with col1:
-        st.markdown('<div class="info-card">', unsafe_allow_html=True)
-        st.subheader("Répartition des patients")
+        st.markdown("### 🩺 Nouveau patient")
 
-        if total > 0:
-            repartition = pd.DataFrame({
-                "Catégorie": ["Urgents", "Non urgents"],
-                "Nombre": [urgents, non_urgents]
-            })
-            st.bar_chart(
-                repartition.set_index("Catégorie"),
-                color="#1597BB"
-            )
-        else:
-            st.info("Aucune prédiction enregistrée pour le moment.")
-
-        st.markdown('</div>', unsafe_allow_html=True)
+        st.write(
+            "Saisir les informations générales et "
+            "les paramètres physiologiques du patient."
+        )
 
     with col2:
-        st.markdown('<div class="info-card">', unsafe_allow_html=True)
-        st.subheader("Informations du modèle")
+        st.markdown("### 📋 Historique")
 
-        st.write("**Algorithme :** XGBoost")
-        st.write("**Base externe :** NHAMCS 2011")
-        st.write("**Nombre de variables :** 10")
-        st.write("**Seuil :** 0.42")
-        st.write("**Type :** Classification binaire")
+        st.write(
+            "Consulter les patients enregistrés et "
+            "leur ordre de priorité estimé."
+        )
 
-        st.markdown('</div>', unsafe_allow_html=True)
 
-    st.markdown('<div class="section-title">Dernières évaluations</div>',
-                unsafe_allow_html=True)
-
-    if total > 0:
-        tableau = pd.DataFrame(st.session_state.historique)
-        st.dataframe(tableau.tail(5), use_container_width=True)
-    else:
-        st.info("Les nouvelles évaluations apparaîtront ici.")
-
-# =====================================================
-# 7. NOUVEAU PATIENT
-# =====================================================
+# ============================================================
+# 8. PAGE NOUVEAU PATIENT
+# ============================================================
 
 elif page == "Nouveau patient":
 
-    st.markdown('<div class="main-title">Évaluation d’un nouveau patient</div>',
-                unsafe_allow_html=True)
+    st.title("🩺 Nouveau patient")
 
-    st.markdown(
-        '<div class="subtitle">Saisir les paramètres cliniques pour obtenir une estimation du niveau d’urgence.</div>',
-        unsafe_allow_html=True
+    st.write(
+        "Veuillez remplir les informations du patient "
+        "et ses paramètres physiologiques."
     )
 
-    with st.form("patient_form"):
+    with st.form("formulaire_patient"):
 
         st.subheader("Informations générales")
 
-        col1, col2 = st.columns(2)
+        col1, col2, col3 = st.columns(3)
 
         with col1:
-            age = st.number_input(
-                "Âge (années)", 0, 120, 35
-            )
-
-            sex = st.selectbox(
-                "Sexe",
-                ["F", "M"],
-                format_func=lambda x: "Femme" if x == "F" else "Homme"
-            )
-
-            pain_score = st.number_input(
-                "Score de douleur", 0, 10, 0
-            )
-
-            gcs_total = st.number_input(
-                "Score GCS", 3, 15, 15
-            )
-
-            systolic_bp = st.number_input(
-                "Pression artérielle systolique (mmHg)",
-                0, 300, 120
+            patient_id = st.text_input(
+                "ID Patient *",
+                placeholder="Exemple : PAT-001"
             )
 
         with col2:
+            age = st.number_input(
+                "Âge",
+                min_value=0,
+                max_value=120,
+                value=25,
+                step=1
+            )
+
+        with col3:
+            sexe = st.selectbox(
+                "Sexe",
+                ["Femme", "Homme"]
+            )
+
+        st.divider()
+
+        st.subheader("Paramètres physiologiques")
+
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+            systolic_bp = st.number_input(
+                "Pression systolique (mmHg)",
+                min_value=0.0,
+                max_value=300.0,
+                value=120.0,
+                step=1.0
+            )
+
             diastolic_bp = st.number_input(
-                "Pression artérielle diastolique (mmHg)",
-                0, 200, 80
+                "Pression diastolique (mmHg)",
+                min_value=0.0,
+                max_value=200.0,
+                value=80.0,
+                step=1.0
             )
 
             heart_rate = st.number_input(
                 "Fréquence cardiaque (bpm)",
-                0, 250, 80
+                min_value=0.0,
+                max_value=300.0,
+                value=80.0,
+                step=1.0
             )
 
+        with col2:
             respiratory_rate = st.number_input(
-                "Fréquence respiratoire (cycles/min)",
-                0, 100, 18
+                "Fréquence respiratoire (/min)",
+                min_value=0.0,
+                max_value=100.0,
+                value=18.0,
+                step=1.0
             )
 
             temperature_c = st.number_input(
                 "Température (°C)",
-                25.0, 45.0, 37.0
+                min_value=25.0,
+                max_value=45.0,
+                value=37.0,
+                step=0.1
             )
 
             spo2 = st.number_input(
                 "Saturation en oxygène (%)",
-                0, 100, 98
+                min_value=0.0,
+                max_value=100.0,
+                value=98.0,
+                step=1.0
             )
 
-        submitted = st.form_submit_button(
-            "Lancer l'évaluation"
-        )
-
-    if submitted:
-
-        donnees = pd.DataFrame([{
-            "age": age,
-            "sex": sex,
-            "systolic_bp": systolic_bp,
-            "diastolic_bp": diastolic_bp,
-            "heart_rate": heart_rate,
-            "respiratory_rate": respiratory_rate,
-            "temperature_c": temperature_c,
-            "spo2": spo2,
-            "pain_score": pain_score,
-            "gcs_total": gcs_total
-        }])
-
-        try:
-            probabilite = float(
-                modele.predict_proba(donnees)[0][1]
+        with col3:
+            gcs_total = st.number_input(
+                "GCS Total",
+                min_value=3,
+                max_value=15,
+                value=15,
+                step=1
             )
 
-            prediction = int(probabilite >= SEUIL)
-
-            classe = "Urgent" if prediction == 1 else "Non urgent"
-
-            st.divider()
-            st.subheader("Résultat de la classification")
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-                st.metric(
-                    "Probabilité estimée d'urgence",
-                    f"{probabilite * 100:.2f}%"
-                )
-
-            with col2:
-                st.metric(
-                    "Seuil de décision",
-                    f"{SEUIL * 100:.0f}%"
-                )
-
-            st.progress(probabilite)
-
-            if prediction == 1:
-                st.error("🔴 PATIENT CLASSÉ URGENT")
-            else:
-                st.success("🟢 PATIENT CLASSÉ NON URGENT")
-
-            st.warning(
-                "Cette classification est une estimation expérimentale. "
-                "Elle ne remplace jamais le jugement du personnel médical."
+            pain_score = st.number_input(
+                "Pain Score",
+                min_value=0.0,
+                max_value=10.0,
+                value=0.0,
+                step=1.0
             )
 
-            nouveau = {
-                "Date": datetime.now().strftime("%d/%m/%Y %H:%M"),
-                "Âge": age,
-                "Sexe": sex,
-                "Probabilité": round(probabilite * 100, 2),
-                "Classe": classe
-            }
+        st.divider()
 
-            st.session_state.historique.append(nouveau)
-
-        except Exception as erreur:
-            st.error(f"Erreur pendant la prédiction : {erreur}")
-
-# =====================================================
-# 8. HISTORIQUE
-# =====================================================
-
-elif page == "Historique":
-
-    st.markdown('<div class="main-title">Historique des patients</div>',
-                unsafe_allow_html=True)
-
-    if st.session_state.historique:
-
-        historique_df = pd.DataFrame(
-            st.session_state.historique
-        )
-
-        st.dataframe(
-            historique_df,
+        bouton_analyser = st.form_submit_button(
+            "Analyser et enregistrer le patient",
             use_container_width=True
         )
 
-        fichier = historique_df.to_csv(
+    if bouton_analyser:
+
+        if not patient_id.strip():
+
+            st.error(
+                "Veuillez saisir l'identifiant du patient."
+            )
+
+        else:
+
+            ids_existants = [
+                p["ID Patient"]
+                for p in st.session_state.historique
+            ]
+
+            if patient_id.strip() in ids_existants:
+
+                st.error(
+                    "Cet identifiant existe déjà dans l'historique."
+                )
+
+            elif (
+                systolic_bp == 0
+                or diastolic_bp == 0
+                or heart_rate == 0
+                or respiratory_rate == 0
+                or spo2 == 0
+            ):
+
+                st.error(
+                    "Veuillez vérifier les paramètres physiologiques."
+                )
+
+            else:
+
+                donnees = {
+                    "age": age,
+                    "systolic_bp": systolic_bp,
+                    "diastolic_bp": diastolic_bp,
+                    "heart_rate": heart_rate,
+                    "respiratory_rate": respiratory_rate,
+                    "temperature_c": temperature_c,
+                    "spo2": spo2,
+                    "gcs_total": gcs_total,
+                    "pain_score": pain_score
+                }
+
+                try:
+
+                    resultat, probabilite = realiser_prediction(
+                        donnees
+                    )
+
+                    nouveau_patient = {
+                        "ID Patient": patient_id.strip(),
+                        "Date": datetime.now().strftime(
+                            "%d/%m/%Y %H:%M"
+                        ),
+                        "Âge": age,
+                        "Sexe": sexe,
+                        "Pression systolique": systolic_bp,
+                        "Pression diastolique": diastolic_bp,
+                        "Fréquence cardiaque": heart_rate,
+                        "Fréquence respiratoire": respiratory_rate,
+                        "Température": temperature_c,
+                        "SpO2": spo2,
+                        "GCS Total": gcs_total,
+                        "Pain Score": pain_score,
+                        "Résultat": resultat,
+                        "Probabilité urgence": round(
+                            probabilite * 100, 2
+                        )
+                    }
+
+                    st.session_state.historique.append(
+                        nouveau_patient
+                    )
+
+                    st.success(
+                        "Patient enregistré avec succès."
+                    )
+
+                    st.divider()
+
+                    st.subheader("Résultat de l'analyse")
+
+                    col1, col2 = st.columns(2)
+
+                    col1.metric(
+                        "ID Patient",
+                        patient_id.strip()
+                    )
+
+                    col2.metric(
+                        "Probabilité d'urgence",
+                        f"{probabilite * 100:.2f}%"
+                    )
+
+                    if resultat == "Urgent":
+
+                        st.error(
+                            "Résultat : URGENT"
+                        )
+
+                    else:
+
+                        st.success(
+                            "Résultat : NON URGENT"
+                        )
+
+                    st.info(
+                        f"Seuil de décision utilisé : {SEUIL}"
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        "Une erreur est survenue pendant "
+                        "la prédiction."
+                    )
+
+                    st.code(str(e))
+
+
+# ============================================================
+# 9. PAGE HISTORIQUE ET PRIORISATION
+# ============================================================
+
+elif page == "Historique des patients":
+
+    st.title("📋 Historique des patients")
+
+    st.write(
+        "Liste des patients enregistrés, classés "
+        "selon leur priorité estimée."
+    )
+
+    if len(st.session_state.historique) == 0:
+
+        st.info(
+            "Aucun patient enregistré pour le moment."
+        )
+
+    else:
+
+        df_historique = pd.DataFrame(
+            st.session_state.historique
+        )
+
+        nombre_total = len(df_historique)
+
+        nombre_urgents = (
+            df_historique["Résultat"] == "Urgent"
+        ).sum()
+
+        nombre_non_urgents = (
+            df_historique["Résultat"] == "Non urgent"
+        ).sum()
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "Total des patients",
+            nombre_total
+        )
+
+        col2.metric(
+            "Patients urgents",
+            int(nombre_urgents)
+        )
+
+        col3.metric(
+            "Patients non urgents",
+            int(nombre_non_urgents)
+        )
+
+        st.divider()
+
+        df_historique["Ordre priorité"] = (
+            df_historique["Résultat"].map({
+                "Urgent": 1,
+                "Non urgent": 2
+            })
+        )
+
+        df_historique = df_historique.sort_values(
+            by=[
+                "Ordre priorité",
+                "Probabilité urgence"
+            ],
+            ascending=[
+                True,
+                False
+            ]
+        ).reset_index(drop=True)
+
+        df_historique.insert(
+            0,
+            "Rang",
+            range(1, len(df_historique) + 1)
+        )
+
+        st.subheader("Recherche d'un patient")
+
+        recherche = st.text_input(
+            "Rechercher par ID Patient",
+            placeholder="Exemple : PAT-001"
+        )
+
+        df_affiche = df_historique.copy()
+
+        if recherche.strip():
+
+            df_affiche = df_affiche[
+                df_affiche["ID Patient"].str.contains(
+                    recherche.strip(),
+                    case=False,
+                    na=False
+                )
+            ]
+
+        filtre = st.selectbox(
+            "Filtrer par niveau de priorité",
+            [
+                "Tous les patients",
+                "Urgent",
+                "Non urgent"
+            ],
+            key="filtre_historique"
+        )
+
+        if filtre != "Tous les patients":
+
+            df_affiche = df_affiche[
+                df_affiche["Résultat"] == filtre
+            ]
+
+        st.divider()
+
+        st.subheader("Classement et priorisation")
+
+        colonnes_affichage = [
+            "Rang",
+            "ID Patient",
+            "Date",
+            "Âge",
+            "Sexe",
+            "Résultat",
+            "Probabilité urgence"
+        ]
+
+        st.dataframe(
+            df_affiche[colonnes_affichage],
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            "Le classement place les patients classés urgents "
+            "en premier, puis les classe selon leur probabilité "
+            "estimée d'urgence."
+        )
+
+        with st.expander(
+            "Consulter les détails physiologiques des patients"
+        ):
+
+            st.dataframe(
+                df_affiche.drop(
+                    columns=["Ordre priorité"]
+                ),
+                use_container_width=True,
+                hide_index=True
+            )
+
+        st.divider()
+
+        st.subheader("Exportation des données")
+# ====================================================
+        # SUPPRESSION D'UN PATIENT
+        # ====================================================
+
+        st.divider()
+
+        st.subheader("🗑️ Supprimer un patient")
+
+        liste_ids = [
+            p["ID Patient"]
+            for p in st.session_state.historique
+        ]
+
+        patient_a_supprimer = st.selectbox(
+            "Sélectionner le patient à supprimer",
+            liste_ids,
+            key="selection_suppression_patient"
+        )
+
+        if st.button(
+            "Supprimer le patient sélectionné",
+            key="btn_supprimer_patient",
+            use_container_width=True
+        ):
+
+            st.session_state.historique = [
+                p
+                for p in st.session_state.historique
+                if p["ID Patient"] != patient_a_supprimer
+            ]
+
+            st.success(
+                f"Le patient {patient_a_supprimer} a été supprimé."
+            )
+
+            st.rerun()
+        df_export = df_historique.drop(
+            columns=["Ordre priorité"]
+        )
+
+        csv = df_export.to_csv(
             index=False
         ).encode("utf-8-sig")
 
         st.download_button(
-            "Télécharger l'historique CSV",
-            data=fichier,
-            file_name="historique_medguard.csv",
-            mime="text/csv"
+            label="📥 Télécharger l'historique CSV",
+            data=csv,
+            file_name="historique_MEDGUARD.csv",
+            mime="text/csv",
+            use_container_width=True
         )
 
-        if st.button("Effacer l'historique"):
+        st.divider()
+
+        if st.button(
+            "Effacer tout l'historique",
+            type="secondary"
+        ):
+
             st.session_state.historique = []
+
+            st.success(
+                "Historique effacé."
+            )
+
             st.rerun()
 
-    else:
-        st.info("Aucun patient évalué pour le moment.")
 
-# =====================================================
-# 9. EVALUATION DU MODELE
-# =====================================================
+# ============================================================
+# 10. AVERTISSEMENT
+# ============================================================
 
-elif page == "Évaluation du modèle":
+st.sidebar.markdown("---")
 
-    st.markdown('<div class="main-title">Évaluation des performances</div>',
-                unsafe_allow_html=True)
-
-    st.markdown(
-        '<div class="subtitle">Résultats du modèle XGBoost sur le jeu de test externe NHAMCS.</div>',
-        unsafe_allow_html=True
-    )
-
-    col1, col2, col3, col4 = st.columns(4)
-
-    indicateurs = [
-        ("Accuracy", "50.43%"),
-        ("Recall urgent", "68.06%"),
-        ("F1-score", "25.01%"),
-        ("ROC-AUC", "62.86%")
-    ]
-
-    for colonne, (nom, valeur) in zip(
-        [col1, col2, col3, col4], indicateurs
-    ):
-        with colonne:
-            st.markdown(f"""
-            <div class="metric-card">
-                <div class="metric-label">{nom}</div>
-                <div class="metric-value">{valeur}</div>
-            </div>
-            """, unsafe_allow_html=True)
-
-    st.markdown('<div class="section-title">Matrice de confusion</div>',
-                unsafe_allow_html=True)
-
-    matrice = pd.DataFrame(
-        [[1913, 2073], [176, 375]],
-        index=["Réel non urgent", "Réel urgent"],
-        columns=["Prédit non urgent", "Prédit urgent"]
-    )
-
-    st.dataframe(
-        matrice.style.background_gradient(cmap="Blues"),
-        use_container_width=True
-    )
-
-    st.caption(
-        "Résultats du test externe avec le seuil de décision 0.42."
-    )
-
-    st.warning(
-        "Les performances restent limitées, notamment en précision. "
-        "Le modèle est expérimental et ne doit pas être utilisé "
-        "pour prendre seul une décision médicale."
-    )
-
-# =====================================================
-# 10. A PROPOS DU MODELE
-# =====================================================
-
-elif page == "À propos du modèle":
-
-    st.markdown('<div class="main-title">À propos de MEDGUARD</div>',
-                unsafe_allow_html=True)
-
-    st.markdown("""
-    <div class="info-card">
-        <h3 style="color:#087EA4;">MEDGUARD - AI Emergency Triage</h3>
-        <p>
-        MEDGUARD est un prototype académique basé sur
-        l'intelligence artificielle pour aider à la
-        priorisation initiale des patients aux urgences.
-        </p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown("### Architecture du modèle")
-
-    st.write("**Algorithme :** XGBoost")
-    st.write("**Base de données :** NHAMCS 2011")
-    st.write("**Type de problème :** Classification binaire")
-    st.write("**Seuil de décision :** 0.42")
-
-    st.markdown("### Variables utilisées")
-
-    variables = [
-        "age",
-        "sex",
-        "systolic_bp",
-        "diastolic_bp",
-        "heart_rate",
-        "respiratory_rate",
-        "temperature_c",
-        "spo2",
-        "pain_score",
-        "gcs_total"
-    ]
-
-    st.write(variables)
-
-    st.info(
-        "MEDGUARD est un outil de démonstration académique. "
-        "Toute décision de triage doit être validée par un professionnel de santé."
-    )
-
-# =====================================================
-# 11. FOOTER
-# =====================================================
-
-st.divider()
-
-st.markdown(
-    "<center style='color:#64748B;'>MEDGUARD © 2026 | "
-    "Système intelligent de priorisation des urgences</center>",
-    unsafe_allow_html=True
+st.sidebar.caption(
+    "MEDGUARD est un prototype académique. "
+    "Les résultats du modèle ne remplacent pas "
+    "l'évaluation d'un professionnel de santé."
 )
