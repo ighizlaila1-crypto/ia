@@ -7,11 +7,13 @@ from datetime import datetime
 from pathlib import Path
 import joblib
 import streamlit as st
-
-
 BASE_DIR = Path(__file__).resolve().parent
 
-MODEL_PATH = BASE_DIR / "xgboost_ajuste.pkl"
+MODEL_PATH = (
+    BASE_DIR
+    / "scripts"
+    / "XGBoost Ajuste.pkl"
+)
 
 @st.cache_resource
 def charger_modele():
