@@ -10,7 +10,8 @@ from datetime import datetime
 # =====================================================
 
 
-BASE_DIR = Path(_file_).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent
+
 MODEL_PATH = BASE_DIR / "xgboost_nhamcs.pkl"
 
 @st.cache_resource
