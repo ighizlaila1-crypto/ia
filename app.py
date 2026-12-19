@@ -18,13 +18,7 @@ st.set_page_config(
 )
 
 BASE_DIR = Path(__file__).resolve().parent
-
-MODEL_PATH = (
-    BASE_DIR
-    / "Data"
-    / "nouveau_modele_nhamcs"
-    / "xgboost_nhamcs.pkl"
-)
+MODEL_PATH = BASE_DIR / "xgboost_nhamcs.pkl"
 
 SEUIL = 0.42
 
@@ -42,24 +36,21 @@ VARIABLES_MODELE = [
 
 
 # ============================================================
-# 2. STYLE DE L'APPLICATION - THEME MEDGUARD
+# 2. STYLE DE L'APPLICATION
 # ============================================================
 
 st.markdown("""
 <style>
 
-/* Arriere-plan general */
 .stApp {
     background-color: #F2F6FC;
 }
 
-/* Zone principale */
 .main .block-container {
     padding-top: 2rem;
     padding-bottom: 2rem;
 }
 
-/* Barre laterale */
 [data-testid="stSidebar"] {
     background: linear-gradient(
         180deg,
@@ -68,12 +59,10 @@ st.markdown("""
     );
 }
 
-/* Texte de la barre laterale */
 [data-testid="stSidebar"] * {
     color: #FFFFFF;
 }
 
-/* Titres */
 h1 {
     color: #103B66 !important;
     font-weight: 800 !important;
@@ -84,12 +73,10 @@ h2, h3 {
     font-weight: 700 !important;
 }
 
-/* Texte general */
 p, label {
     color: #334155;
 }
 
-/* Cartes statistiques */
 div[data-testid="stMetric"] {
     background: #FFFFFF;
     border: 1px solid #D9E5F2;
@@ -98,13 +85,11 @@ div[data-testid="stMetric"] {
     box-shadow: 0 4px 12px rgba(15, 50, 90, 0.06);
 }
 
-/* Valeurs des statistiques */
 div[data-testid="stMetricValue"] {
     color: #1266A8;
     font-weight: 800;
 }
 
-/* Formulaire */
 div[data-testid="stForm"] {
     background-color: #FFFFFF;
     padding: 25px;
@@ -112,7 +97,6 @@ div[data-testid="stForm"] {
     border: 1px solid #DCE6F1;
 }
 
-/* Champs de saisie */
 div[data-baseweb="input"] > div,
 div[data-baseweb="select"] > div {
     background-color: #FFFFFF;
@@ -120,7 +104,6 @@ div[data-baseweb="select"] > div {
     border-color: #C7D7E8;
 }
 
-/* Boutons */
 div.stButton > button,
 div[data-testid="stFormSubmitButton"] button {
     background: linear-gradient(
@@ -133,41 +116,33 @@ div[data-testid="stFormSubmitButton"] button {
     border-radius: 9px;
     padding: 10px 18px;
     font-weight: 700;
-    transition: 0.2s;
 }
 
-/* Survol des boutons */
 div.stButton > button:hover,
 div[data-testid="stFormSubmitButton"] button:hover {
     background: #0B4778;
     color: #FFFFFF;
-    border: none;
 }
 
-/* Tableaux */
 div[data-testid="stDataFrame"] {
     border: 1px solid #D9E5F2;
     border-radius: 12px;
     overflow: hidden;
 }
 
-/* Separateurs */
 hr {
     border-color: #D8E3EF;
 }
 
-/* Messages */
 div[data-testid="stAlert"] {
     border-radius: 10px;
 }
 
-/* Navigation */
 [data-testid="stSidebar"] [data-testid="stRadio"] label {
     color: #FFFFFF !important;
     font-weight: 600;
 }
 
-/* Pied de page */
 footer {
     visibility: hidden;
 }
@@ -182,6 +157,7 @@ footer {
 
 @st.cache_resource
 def charger_modele():
+
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
             f"Modèle introuvable : {MODEL_PATH}"
@@ -195,7 +171,7 @@ try:
 
 except Exception as e:
     st.error("Impossible de charger le modèle XGBoost.")
-    st.code(str(e))
+    st.exception(e)
     st.stop()
 
 
@@ -217,11 +193,6 @@ def realiser_prediction(donnees):
         [donnees],
         columns=VARIABLES_MODELE
     )
-
-    if list(df_patient.columns) != VARIABLES_MODELE:
-        raise ValueError(
-            "Les variables transmises au modèle sont incorrectes."
-        )
 
     probabilites = modele.predict_proba(df_patient)[0]
 
@@ -251,7 +222,6 @@ def realiser_prediction(donnees):
 # ============================================================
 
 st.sidebar.title("🏥 MEDGUARD")
-
 st.sidebar.markdown("---")
 
 page = st.sidebar.radio(
@@ -284,15 +254,13 @@ if page == "Dashboard":
         "Système intelligent de priorisation des patients"
     )
 
-    st.markdown(
-        """
-        Bienvenue dans **MEDGUARD**.
+    st.markdown("""
+    Bienvenue dans **MEDGUARD**.
 
-        Cette application permet de saisir les informations
-        initiales d'un patient, d'estimer son niveau d'urgence
-        et de consulter la liste des patients enregistrés.
-        """
-    )
+    Cette application permet de saisir les informations
+    initiales d'un patient, d'estimer son niveau d'urgence
+    et de consulter la liste des patients enregistrés.
+    """)
 
     st.divider()
 
@@ -310,20 +278,9 @@ if page == "Dashboard":
 
     col1, col2, col3 = st.columns(3)
 
-    col1.metric(
-        "Total des patients",
-        nombre_total
-    )
-
-    col2.metric(
-        "Patients urgents",
-        nombre_urgents
-    )
-
-    col3.metric(
-        "Patients non urgents",
-        nombre_non_urgents
-    )
+    col1.metric("Total des patients", nombre_total)
+    col2.metric("Patients urgents", nombre_urgents)
+    col3.metric("Patients non urgents", nombre_non_urgents)
 
     st.divider()
 
@@ -333,7 +290,6 @@ if page == "Dashboard":
 
     with col1:
         st.markdown("### 🩺 Nouveau patient")
-
         st.write(
             "Saisir les informations générales et "
             "les paramètres physiologiques du patient."
@@ -341,10 +297,31 @@ if page == "Dashboard":
 
     with col2:
         st.markdown("### 📋 Historique")
-
         st.write(
             "Consulter les patients enregistrés et "
             "leur ordre de priorité estimé."
+        )
+
+    if nombre_total > 0:
+
+        st.divider()
+        st.subheader("Derniers patients enregistrés")
+
+        df_recent = pd.DataFrame(
+            st.session_state.historique
+        ).tail(5)
+
+        st.dataframe(
+            df_recent[
+                [
+                    "ID Patient",
+                    "Date",
+                    "Résultat",
+                    "Probabilité urgence"
+                ]
+            ],
+            use_container_width=True,
+            hide_index=True
         )
 
 
@@ -395,6 +372,7 @@ elif page == "Nouveau patient":
         col1, col2, col3 = st.columns(3)
 
         with col1:
+
             systolic_bp = st.number_input(
                 "Pression systolique (mmHg)",
                 min_value=0.0,
@@ -420,6 +398,7 @@ elif page == "Nouveau patient":
             )
 
         with col2:
+
             respiratory_rate = st.number_input(
                 "Fréquence respiratoire (/min)",
                 min_value=0.0,
@@ -445,6 +424,7 @@ elif page == "Nouveau patient":
             )
 
         with col3:
+
             gcs_total = st.number_input(
                 "GCS Total",
                 min_value=3,
@@ -490,11 +470,11 @@ elif page == "Nouveau patient":
                 )
 
             elif (
-                systolic_bp == 0
-                or diastolic_bp == 0
-                or heart_rate == 0
-                or respiratory_rate == 0
-                or spo2 == 0
+                systolic_bp <= 0
+                or diastolic_bp <= 0
+                or heart_rate <= 0
+                or respiratory_rate <= 0
+                or spo2 <= 0
             ):
 
                 st.error(
@@ -551,7 +531,6 @@ elif page == "Nouveau patient":
                     )
 
                     st.divider()
-
                     st.subheader("Résultat de l'analyse")
 
                     col1, col2 = st.columns(2)
@@ -567,29 +546,26 @@ elif page == "Nouveau patient":
                     )
 
                     if resultat == "Urgent":
-
-                        st.error(
-                            "Résultat : URGENT"
-                        )
-
+                        st.error("Résultat : URGENT")
                     else:
-
-                        st.success(
-                            "Résultat : NON URGENT"
-                        )
+                        st.success("Résultat : NON URGENT")
 
                     st.info(
                         f"Seuil de décision utilisé : {SEUIL}"
                     )
 
+                    st.caption(
+                        "Résultat indicatif d'un prototype académique. "
+                        "La décision clinique appartient au personnel médical."
+                    )
+
                 except Exception as e:
 
                     st.error(
-                        "Une erreur est survenue pendant "
-                        "la prédiction."
+                        "Une erreur est survenue pendant la prédiction."
                     )
 
-                    st.code(str(e))
+                    st.exception(e)
 
 
 # ============================================================
@@ -629,20 +605,9 @@ elif page == "Historique des patients":
 
         col1, col2, col3 = st.columns(3)
 
-        col1.metric(
-            "Total des patients",
-            nombre_total
-        )
-
-        col2.metric(
-            "Patients urgents",
-            int(nombre_urgents)
-        )
-
-        col3.metric(
-            "Patients non urgents",
-            int(nombre_non_urgents)
-        )
+        col1.metric("Total des patients", nombre_total)
+        col2.metric("Patients urgents", int(nombre_urgents))
+        col3.metric("Patients non urgents", int(nombre_non_urgents))
 
         st.divider()
 
@@ -706,7 +671,6 @@ elif page == "Historique des patients":
             ]
 
         st.divider()
-
         st.subheader("Classement et priorisation")
 
         colonnes_affichage = [
@@ -744,14 +708,25 @@ elif page == "Historique des patients":
             )
 
         st.divider()
-
         st.subheader("Exportation des données")
-# ====================================================
-        # SUPPRESSION D'UN PATIENT
-        # ====================================================
+
+        df_export = df_historique.drop(
+            columns=["Ordre priorité"]
+        )
+
+        csv = df_export.to_csv(
+            index=False
+        ).encode("utf-8-sig")
+
+        st.download_button(
+            label="📥 Télécharger l'historique CSV",
+            data=csv,
+            file_name="historique_MEDGUARD.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
 
         st.divider()
-
         st.subheader("🗑️ Supprimer un patient")
 
         liste_ids = [
@@ -782,21 +757,6 @@ elif page == "Historique des patients":
             )
 
             st.rerun()
-        df_export = df_historique.drop(
-            columns=["Ordre priorité"]
-        )
-
-        csv = df_export.to_csv(
-            index=False
-        ).encode("utf-8-sig")
-
-        st.download_button(
-            label="📥 Télécharger l'historique CSV",
-            data=csv,
-            file_name="historique_MEDGUARD.csv",
-            mime="text/csv",
-            use_container_width=True
-        )
 
         st.divider()
 
@@ -807,10 +767,7 @@ elif page == "Historique des patients":
 
             st.session_state.historique = []
 
-            st.success(
-                "Historique effacé."
-            )
-
+            st.success("Historique effacé.")
             st.rerun()
 
 
