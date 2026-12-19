@@ -4,7 +4,9 @@ import pandas as pd
 import joblib
 import json
 from datetime import datetime
-
+st.write("TEST APP STARTED")
+st.write("Python file:", __file__)
+st.write("Files:", [f.name for f in Path(__file__).resolve().parent.iterdir()])
 # =====================================================
 # 1. CONFIGURATION
 # =====================================================
